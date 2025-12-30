@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pink Gallery Inventory</title>
+    <style>
+        :root { --pink-bg: #fff0f6; --pink-main: #ff85c0; --pink-dark: #eb2f96; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--pink-bg); padding: 15px; margin: 0; color: #444; }
+        .container { max-width: 500px; margin: auto; }
+        .card { background: white; padding: 20px; border-radius: 20px; margin-bottom: 20px; box-shadow: 0 5px 15px rgba(235,47,150,0.1); border: 1px solid #ffadd2; }
+        h2 { color: var(--pink-dark); text-align: center; font-size: 1.2rem; }
+        input[type="text"], input[type="number"] { width: 92%; padding: 12px; margin: 8px 0; border-radius: 12px; border: 1px solid #ffadd2; }
+        .file-input-label { display: block; background: #fff9fb; border: 2px dashed var(--pink-main); padding: 10px; border-radius: 12px; text-align: center; cursor: pointer; color: var(--pink-dark); font-weight: bold; margin: 10px 0; }
+        #imagePreview { width: 100px; height: 100px; border-radius: 10px; display: none; margin: 10px auto; object-fit: cover; border: 2px solid var(--pink-main); }
+        .btn { width: 100%; padding: 15px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-add { background: var(--pink-main); color: white; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.85rem; }
+        th, td { padding: 10px; border-bottom: 1px solid #fff0f6; text-align: left; }
+        .item-img { width: 45px; height: 45px; border-radius: 8px; object-fit: cover; background: #eee; }
+        .btn-sell { background: #3498db; color: white; border: none; padding: 6px 12px; border-radius: 8px; }
+        .btn-del { background: #ff4d4f; color: white; border: none; padding: 5px 8px; border-radius: 8px; font-size: 0.7rem; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <h2>🌸 အထည်စာရင်းအသစ်သွင်းရန်</h2>
+        <input type="text" id="itemName" placeholder="အကျီအမည်">
+        
+        <label class="file-input-label" for="fileInput">📸 Gallery မှ ပုံရွေးရန်</label>
+        <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="previewImage(event)">
+        < img id="imagePreview">
+
+        <div style="display: flex; gap: 5px;">
+            <input type="number" id="buyP" placeholder="ဝယ်ဈေး">
+            <input type="number" id="sellP" placeholder="ရောင်းဈေး">
+        </div>
+        <input type="number" id="qty" placeholder="အရေအတွက်">
+        <button class="btn btn-add" onclick="addItem()">ပစ္စည်းထည့်မည် ✨</button>
+    </div>
+
+    <div class="card">
+        <h2>📦 လက်ကျန်စာရင်း</h2>
+        <div style="overflow-x: auto;">
+            <table id="inventoryTable">
+                <thead><tr><th>ပုံ/အမည်</th><th>လက်ကျန်</th><th>ရောင်း</th><th></th></tr></thead>
+                <tbody id="inventoryBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2 style="color:#3498db">🕒 အရောင်းမှတ်တမ်း (အချိန်ပါ)</h2>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead><tr><th>အချိန်</th><th>အမည်</th><th>ခု</th><th>မြတ်</th></tr></thead>
+                <tbody id="salesHistory"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentBase64Image = "";
+
+    // ပုံကို Preview ပြရန်နှင့် Base64 ပြောင်းရန်
+    function previewImage(event) {
+        const reader = new FileReader();
+        reader.onload = function() {
+            const output = document.getElementById('imagePreview');
+            output.src = reader.result;
+            output.style.display = 'block';
+            currentBase64Image = reader.result;
+        };
+        reader.readAsDataURL(event.target.files[0]);
+    }
+
+    function addItem() {
+        const name = document.getElementById('itemName').value;
+        const buy = parseFloat(document.getElementById('buyP').value);
+        const sell = parseFloat(document.getElementById('sellP').value);
+        const qty = parseInt(document.getElementById('qty').value);
+
+        if (!name || !buy || !sell || !qty) return alert("အချက်အလက်ဖြည့်ပါ");
+
+        let items = JSON.parse(localStorage.getItem('boutiqueStore')) || [];
+        const idx = items.findIndex(i => i.name.toLowerCase() === name.toLowerCase());
+
+        if (idx > -1) {
+            items[idx].qty += qty;
+        } else {
+            items.push({ id: Date.now(), name, img: currentBase64Image, buy, sell, qty });
+        }
+
+        localStorage.setItem('boutiqueStore', JSON.stringify(items));
+        location.reload(); // Refresh to clear and show
+    }
+
+    function sellItem(id) {
+        const sq = parseInt(prompt("ဘယ်နှစ်ထည်ရောင်းမှာလဲ?", "1"));
+        if (!sq || sq <= 0) return;
+
+        let items = JSON.parse(localStorage.getItem('boutiqueStore')) || [];
+        let sales = JSON.parse(localStorage.getItem('boutiqueSales')) || [];
+        const idx = items.findIndex(i => i.id === id);
+
+        if (items[idx].qty >= sq) {
+            const profit = (items[idx].sell - items[idx].buy) * sq;
+            const now = new Date();
+            const timeStr = now.getHours() + ":" + (now.getMinutes()<10?'0':'') + now.getMinutes() + " " + (now.getHours() >= 12 ? 'PM' : 'AM');
+            const dateStr = now.toLocaleDateString('en-GB');
+
+            items[idx].qty -= sq;
+            sales.unshift({ time: dateStr + " " + timeStr, name: items[idx].name, qty: sq, profit });
+
+            localStorage.setItem('boutiqueStore', JSON.stringify(items));
+            localStorage.setItem('boutiqueSales', JSON.stringify(sales));
+            showData();
+        } else { alert("လက်ကျန်မလောက်ပါ"); }
+    }
+
+    function deleteItem(id) {
+        if(confirm("ဖျက်မှာသေချာလား?")) {
+            let items = JSON.parse(localStorage.getItem('boutiqueStore')) || [];
+            items = items.filter(i => i.id !== id);
+            localStorage.setItem('boutiqueStore', JSON.stringify(items));
+            showData();
+        }
+    }
+
+    function showData() {
+        const items = JSON.parse(localStorage.getItem('boutiqueStore')) || [];
+        const sales = JSON.parse(localStorage.getItem('boutiqueSales')) || [];
+
+        document.getElementById('inventoryBody').innerHTML = items.map(i => `
+            <tr>
+                <td>< img src="${i.img || 'https://via.placeholder.com/45'}" class="item-img"><br>${i.name}</td>
+                <td style="font-weight:bold; color:var(--pink-dark)">${i.qty}</td>
+                <td><button class="btn-sell" onclick="sellItem(${i.id})">ရောင်း</button></td>
+                <td><button class="btn-del" onclick="deleteItem(${i.id})">🗑️</button></td>
+            </tr>
+        `).join('');
+
+        document.getElementById('salesHistory').innerHTML = sales.map(s => `
+            <tr>
+                <td style="font-size:10px">${s.time}</td>
+                <td>${s.name}</td>
+                <td>${s.qty}</td>
+                <td style="color:#2ecc71">+${s.profit}</td>
+            </tr>
+        `).join('');
+    }
+
+    showData();
+</script>
+
+</body>
+</html>
